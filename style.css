@@ -602,6 +602,15 @@ main {
   margin-right: auto;
 }
 
+.hist-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+}
+.hist-group .hist-tag { margin-right: 0; }
+.hist-memo { color: var(--accent); border-color: var(--accent); }
+
 .hist-wrong { color: var(--accent2); border-color: var(--wrong-border); background: var(--wrong-bg); }
 .hist-ok { color: var(--accent); border-color: var(--correct-border); background: var(--correct-bg); }
 
@@ -773,3 +782,34 @@ main {
   .mode-btns { width: 100%; }
   .mode-btn { flex: 1; padding: 7px 4px; }
 }
+
+/* ===== メモ（問題ごとの自由記述） ===== */
+.memo-box { margin-top: 12px; }
+.memo-cap {
+  font-size: 11px;
+  color: var(--text2);
+  margin-bottom: 4px;
+}
+.memo-saved { margin-left: 6px; color: var(--accent); }
+.memo-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface2);
+  color: var(--text);
+  font-family: 'Noto Serif JP', serif;
+  font-size: 16px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.memo-input:focus { outline: none; border-color: var(--accent); background: var(--surface); }
+
+.ask-box { margin-top: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ask-btn {
+  font-family: inherit; font-size: 14px; padding: 8px 14px; border-radius: 8px;
+  border: 1px solid var(--accent); background: var(--surface); color: var(--accent); cursor: pointer;
+}
+.ask-btn:active { opacity: .7; }
+.ask-hint { font-size: 12px; color: var(--accent); }
