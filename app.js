@@ -16,6 +16,7 @@ let ALL = [];
 let queue = [];
 let currentIdx = 0;
 let results = {};               // このセッションの結果（"科目:ID" -> correct/wrong）
+let answered = {};              // このセッションで答えた内容（"科目:ID" -> { a: 選んだ答え, note }）。前の問題に戻ったとき用
 let bookmarks = new Set();
 let mode = 'all';
 let sectionFilter = '';
@@ -46,6 +47,29 @@ function toggleLabel(key, id, lid, btn) {
   lsSet('lb_' + key, all);
   btn.classList.toggle('on', i < 0);
   updateLabelOptions();
+}
+
+// ===== メモ（問題ごとの自由記述。解答後に書き込み、次の周回でも残る） =====
+const memoCache = {};
+function getMemos(key) {
+  if (!memoCache[key]) memoCache[key] = lsGet('memo_' + key, {});
+  return memoCache[key];
+}
+function getMemo(key, id) { return getMemos(key)[id] || ''; }
+function saveMemo(key, id, text) {
+  const all = getMemos(key);
+  const t = text.trim();
+  if (t) all[id] = t; else delete all[id];
+  lsSet('memo_' + key, all);
+}
+function onMemoInput(key, id, el) {
+  saveMemo(key, id, el.value);
+  const s = document.getElementById('memo-saved');
+  if (s) s.textContent = el.value.trim() ? '保存しました' : '';
+  if (!reviewAll && key === currentSubjectKey) updateModeCounts();
+}
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function subj(key) { return SUBJECTS.find(s => s.key === key); }
@@ -374,13 +398,14 @@ function buildSectionOptions() {
 function updateModeCounts() {
   if (reviewAll || !currentSubjectKey) return;
   const st = getStats(currentSubjectKey);
-  let unseen = 0, wrong = 0, bm = 0;
+  let unseen = 0, wrong = 0, bm = 0, memo = 0;
   ALL.forEach(q => {
     if (!st[q.id]) unseen++;
     else if (st[q.id].l === 0) wrong++;
     if (bookmarks.has(q.id)) bm++;
+    if (getMemo(currentSubjectKey, q.id)) memo++;
   });
-  const labels = { all: '全問', unseen: '未 ' + unseen, wrong: '誤問 ' + wrong, bookmark: '☆ ' + bm };
+  const labels = { all: '全問', unseen: '未 ' + unseen, wrong: '誤問 ' + wrong, bookmark: '☆ ' + bm, memo: '📝 ' + memo };
   document.querySelectorAll('.mode-btn').forEach(b => { b.textContent = labels[b.dataset.mode]; });
 }
 
@@ -394,6 +419,7 @@ function buildQueue() {
     if (mode === 'wrong') list = list.filter(q => st[q.id] && st[q.id].l === 0);
     if (mode === 'unseen') list = list.filter(q => !st[q.id]);
     if (mode === 'bookmark') list = list.filter(q => bookmarks.has(q.id));
+    if (mode === 'memo') list = list.filter(q => getMemo(currentSubjectKey, q.id));
     if (labelFilter) list = list.filter(q => qLabels(currentSubjectKey, q.id).includes(labelFilter));
   }
   for (let i = list.length - 1; i > 0; i--) {
@@ -414,6 +440,7 @@ function buildQueue() {
 
 function restart() {
   results = {};
+  answered = {};
   if (!reviewAll) buildSectionOptions();
   updateModeCounts();
   updateLabelOptions();
@@ -433,6 +460,7 @@ function emptyMessage() {
   if (mode === 'wrong') return '誤問はありません。この条件で間違えた問題が出るとここに溜まります。';
   if (mode === 'unseen') return '未回答の問題はありません。';
   if (mode === 'bookmark') return 'しおり（☆）を付けた問題がありません。';
+  if (mode === 'memo') return 'メモを書いた問題がありません。問題を解いたあとに出るメモ欄に書き込むと、ここに集まります。';
   return '問題がありません。';
 }
 
@@ -459,12 +487,13 @@ function render() {
     ? `<span class="hist-tag ${rec.l === 0 ? 'hist-wrong' : 'hist-ok'}">○${rec.c} ×${rec.w}</span>`
     : '<span class="hist-tag hist-new">未回答</span>';
   const tag = reviewAll ? subj(key).title + '・' + q.section : q.section;
+  const memo = getMemo(key, q.id);
   const area = document.getElementById('question-area');
 
   area.innerHTML = `
     <div class="card">
       <div class="bookmark-row">
-        ${hist}
+        <span class="hist-group">${hist}${memo ? '<span class="hist-tag hist-memo">📝 メモあり</span>' : ''}</span>
         <button class="bookmark-btn ${isBookmarked ? 'active' : ''}" onclick="toggleBookmark('${key}', ${q.id}, this)" title="しおり">
           ${isBookmarked ? '★' : '☆'}
         </button>
@@ -483,12 +512,24 @@ function render() {
         <span class="label-cap">ラベル</span>
         ${LABELS.map(l => `<button class="label-chip ${qLabels(key, q.id).includes(l.id) ? 'on' : ''}" onclick="toggleLabel('${key}', ${q.id}, '${l.id}', this)">${l.t}</button>`).join('')}
       </div>
-      <div class="nav-btns" id="nav-btns" style="display:none">
-        <button class="nav-btn btn-prev" onclick="prev()">← 前</button>
-        <button class="nav-btn btn-next" onclick="next()">次の問題 →</button>
+      <div class="memo-box" id="memo-box" style="display:none">
+        <div class="memo-cap">📝 メモ <span class="memo-saved" id="memo-saved"></span></div>
+        <textarea class="memo-input" id="memo-input" rows="3" placeholder="論点・間違えた理由・覚え方を書き込む（自動で保存されます）" oninput="onMemoInput('${key}', ${q.id}, this)">${esc(memo)}</textarea>
+      </div>
+      <div class="ask-box" id="ask-box" style="display:none">
+        <button class="ask-btn" onclick="askClaude()">🤖 Claudeに聞く</button>
+        <span class="ask-hint" id="ask-hint"></span>
+      </div>
+      <div class="nav-btns" id="nav-btns">
+        <button class="nav-btn btn-prev" onclick="prev()" ${currentIdx === 0 ? 'disabled style="opacity:.4;cursor:default"' : ''}>← 前</button>
+        <button class="nav-btn btn-next" id="next-btn" onclick="next()" style="display:none">次の問題 →</button>
       </div>
     </div>
   `;
+
+  // すでにこのセッションで答えた問題（前の問題に戻ったとき）は、答えと解説をそのまま再表示する
+  const done = answered[cid(q)];
+  if (done) showResult(q, done.a, done.note);
 }
 
 function answer(userAnswer) {
@@ -503,28 +544,13 @@ function answer(userAnswer) {
   results[cid(q)] = isCorrect ? 'correct' : 'wrong';
   recordAnswer(key, q.id, isCorrect);
 
-  btns.forEach(btn => {
-    btn.disabled = true;
-    const val = btn.dataset.val === 'true';
-    if (val === q.correct) btn.classList.add('correct');
-    else if (val === userAnswer && !isCorrect) btn.classList.add('wrong');
-  });
-
   let note = '';
   if (!isCorrect) note = '<div class="result-note note-wrong">誤問に登録しました（あとで「誤問」で復習できます）</div>';
   else if (wasWrong) note = '<div class="result-note note-ok">正解！この問題は誤問から外れました</div>';
 
-  const box = document.getElementById('result-box');
-  box.className = 'result-box show ' + (isCorrect ? 'correct' : 'wrong');
-  box.innerHTML = `
-    <div class="result-label">${isCorrect ? '✓ 正解！' : '✗ 不正解'}</div>
-    <div class="result-answer">正解：${q.correct ? '○（正しい）' : '×（誤り）'}</div>
-    <div class="explanation-text">${q.exp}</div>
-    ${note}
-  `;
+  answered[cid(q)] = { a: userAnswer, note };
+  showResult(q, userAnswer, note);
 
-  document.getElementById('nav-btns').style.display = 'flex';
-  document.getElementById('label-row').style.display = 'flex';
   updateStats();
   updateModeCounts();
   renderMap();
@@ -532,6 +558,64 @@ function answer(userAnswer) {
   const correct = Object.values(results).filter(v => v === 'correct').length;
   const total = Object.keys(results).length;
   document.getElementById('hdr-score').textContent = `○ ${correct} / ${total}`;
+}
+
+// 答えと解説・ラベル・メモ欄を表示する（記録は行わない）
+function showResult(q, userAnswer, note) {
+  const isCorrect = (userAnswer === q.correct);
+  document.querySelectorAll('.ans-btn').forEach(btn => {
+    btn.disabled = true;
+    const val = btn.dataset.val === 'true';
+    if (val === q.correct) btn.classList.add('correct');
+    else if (val === userAnswer && !isCorrect) btn.classList.add('wrong');
+  });
+
+  const box = document.getElementById('result-box');
+  box.className = 'result-box show ' + (isCorrect ? 'correct' : 'wrong');
+  box.innerHTML = `
+    <div class="result-label">${isCorrect ? '✓ 正解！' : '✗ 不正解'}</div>
+    <div class="result-answer">正解：${q.correct ? '○（正しい）' : '×（誤り）'}</div>
+    <div class="explanation-text">${q.exp}</div>
+    ${note || ''}
+  `;
+
+  document.getElementById('next-btn').style.display = '';
+  document.getElementById('label-row').style.display = 'flex';
+  document.getElementById('memo-box').style.display = '';
+  document.getElementById('ask-box').style.display = '';
+  document.getElementById('ask-hint').textContent = '';
+}
+
+function plainText(html) {
+  const d = document.createElement('div');
+  d.innerHTML = String(html).replace(/<br\s*\/?>/gi, '\n');
+  return d.textContent.trim();
+}
+
+// この問題について、問題文・正誤・解説・自分のメモをまとめてClaudeに質問する
+function askClaude() {
+  const q = queue[currentIdx];
+  if (!q) return;
+  const key = qkey(q);
+  const rec = answered[cid(q)];
+  const mine = rec ? (rec.a ? '○' : '×') : '未回答';
+  const memo = getMemo(key, q.id);
+  const prompt =
+`社労士試験（2027年8月受験）の一問一答でわからない問題があります。論点を整理して、なぜその答えになるのかを根拠条文つきで、ひっかけポイントも含めて教えてください。
+
+【科目】${subj(key).title}
+【問題】${plainText(q.q)}
+【正解】${q.correct ? '○（正しい）' : '×（誤り）'}
+【自分の回答】${mine}
+【解説（問題集）】${plainText(q.exp)}${memo ? '\n【自分のメモ】' + memo : ''}
+
+【知りたいこと】`;
+  const hint = document.getElementById('ask-hint');
+  const copied = (navigator.clipboard && navigator.clipboard.writeText)
+    ? navigator.clipboard.writeText(prompt).then(() => true, () => false)
+    : Promise.resolve(false);
+  copied.then(ok => { if (hint) hint.textContent = ok ? '質問文をコピーしました' : ''; });
+  window.open('https://claude.ai/new?q=' + encodeURIComponent(prompt), '_blank', 'noopener');
 }
 
 function next() {
@@ -603,14 +687,14 @@ function reviewWrongNow() {
 function resetSubjectStats() {
   if (!currentSubjectKey) return;
   const s = subj(currentSubjectKey);
-  if (!confirm(s.title + ' の学習記録（正答率・誤問）をリセットします。しおりは残ります。よろしいですか？')) return;
+  if (!confirm(s.title + ' の学習記録（正答率・誤問）をリセットします。しおりとメモは残ります。よろしいですか？')) return;
   statsCache[currentSubjectKey] = {};
   lsSet('st_' + currentSubjectKey, {});
   restart();
 }
 
 function resetAllStats() {
-  if (!confirm('全科目の学習記録（正答率・誤問・日別記録）をリセットします。しおりは残ります。よろしいですか？')) return;
+  if (!confirm('全科目の学習記録（正答率・誤問・日別記録）をリセットします。しおりとメモは残ります。よろしいですか？')) return;
   SUBJECTS.forEach(s => { statsCache[s.key] = {}; lsSet('st_' + s.key, {}); });
   lsSet('dl', {});
   renderHome();
@@ -621,14 +705,14 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (document.getElementById('quiz-view').style.display === 'none') return;
   if (e.target && /^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
-  const nav = document.getElementById('nav-btns');
-  const isAnswered = nav && nav.style.display !== 'none';
+  const box = document.getElementById('result-box');
+  const isAnswered = box && box.classList.contains('show');
+  if (e.key === 'ArrowLeft') { prev(); return; }
   if (!isAnswered) {
     if (e.key === 'o' || e.key === 'O' || e.key === '1') answer(true);
     else if (e.key === 'x' || e.key === 'X' || e.key === '2') answer(false);
   } else {
     if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); next(); }
-    else if (e.key === 'ArrowLeft') prev();
   }
 });
 
