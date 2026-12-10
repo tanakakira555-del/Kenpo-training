@@ -794,17 +794,20 @@ main {
 .memo-input {
   width: 100%;
   box-sizing: border-box;
-  padding: 8px 10px;
+  padding: 6px 9px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface2);
   color: var(--text);
   font-family: 'Noto Serif JP', serif;
-  font-size: 16px;
-  line-height: 1.6;
+  font-size: 12px;
+  line-height: 1.55;
   resize: vertical;
+  overflow: hidden;
 }
 .memo-input:focus { outline: none; border-color: var(--accent); background: var(--surface); }
+/* スマホ(iOS)は16px未満の入力欄に触れると画面が拡大されるため、入力中だけ16pxにする */
+@media (pointer: coarse) { .memo-input:focus { font-size: 16px; } }
 
 .ask-box { margin-top: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ask-btn {
