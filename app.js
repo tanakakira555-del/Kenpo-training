@@ -62,7 +62,13 @@ function saveMemo(key, id, text) {
   if (t) all[id] = t; else delete all[id];
   lsSet('memo_' + key, all);
 }
+function autoGrow(el) {
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 2 + 'px';
+}
 function onMemoInput(key, id, el) {
+  autoGrow(el);
   saveMemo(key, id, el.value);
   const s = document.getElementById('memo-saved');
   if (s) s.textContent = el.value.trim() ? '保存しました' : '';
@@ -514,7 +520,7 @@ function render() {
       </div>
       <div class="memo-box" id="memo-box" style="display:none">
         <div class="memo-cap">📝 メモ <span class="memo-saved" id="memo-saved"></span></div>
-        <textarea class="memo-input" id="memo-input" rows="3" placeholder="論点・間違えた理由・覚え方を書き込む（自動で保存されます）" oninput="onMemoInput('${key}', ${q.id}, this)">${esc(memo)}</textarea>
+        <textarea class="memo-input" id="memo-input" rows="2" onfocus="autoGrow(this)" onblur="autoGrow(this)" placeholder="論点・間違えた理由・覚え方を書き込む（自動で保存されます）" oninput="onMemoInput('${key}', ${q.id}, this)">${esc(memo)}</textarea>
       </div>
       <div class="ask-box" id="ask-box" style="display:none">
         <button class="ask-btn" onclick="askClaude()">🤖 Claudeに聞く</button>
@@ -582,6 +588,7 @@ function showResult(q, userAnswer, note) {
   document.getElementById('next-btn').style.display = '';
   document.getElementById('label-row').style.display = 'flex';
   document.getElementById('memo-box').style.display = '';
+  autoGrow(document.getElementById('memo-input'));
   document.getElementById('ask-box').style.display = '';
   document.getElementById('ask-hint').textContent = '';
 }
