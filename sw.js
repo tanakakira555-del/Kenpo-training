@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sharoushi-v10';
+const CACHE_NAME = 'sharoushi-v11';
 const ASSETS = [
   '/Kenpo-training/',
   '/Kenpo-training/index.html',

@@ -74,7 +74,9 @@
 }
 .skel-weak-btn.on { background: var(--accent2); color: #fff; border-color: var(--accent2); }
 .skel-layer-body { cursor: pointer; }
-.skel-layer-body.skel-blur { filter: blur(7px); user-select: none; }
+/* 題目（見出し）は見せて、内容だけ隠す */
+.skel-layer-body.skel-blur p,
+.skel-layer-body.skel-blur li { filter: blur(7px); user-select: none; }
 .skel-layer-body h4 { margin: 12px 0 4px; font-size: 14px; }
 .skel-layer-body ul { padding-left: 1.3em; margin: 4px 0 8px; }
 .skel-layer-body li { margin-bottom: 4px; }
