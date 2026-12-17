@@ -1,9 +1,12 @@
-const CACHE_NAME = 'sharoushi-v9';
+const CACHE_NAME = 'sharoushi-v10';
 const ASSETS = [
   '/Kenpo-training/',
   '/Kenpo-training/index.html',
   '/Kenpo-training/style.css',
   '/Kenpo-training/app.js',
+  '/Kenpo-training/skeleton.css',
+  '/Kenpo-training/skeleton-data.js',
+  '/Kenpo-training/skeleton.js',
   '/Kenpo-training/data-roki.js',
   '/Kenpo-training/data-roan.js',
   '/Kenpo-training/data-rosai.js',
